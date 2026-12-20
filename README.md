@@ -1,6 +1,6 @@
-# Aurandor MOBA — Prototipo 0.1
+# Aurandor MOBA — Prototipo 0.2
 
-Progetto originale e autonomo, separato da Eclipse Coven. Arena fantasy a una corsia con visuale pseudo-isometrica, grafica procedurale originale e HUD tattico. Phaser 3.90, TypeScript 5.8 e Vite 6.
+Progetto originale e autonomo, separato da Eclipse Coven. Arena fantasy a una corsia con visuale pseudo-isometrica, grafica originale illustrata e HUD tattico. Phaser 3.90, TypeScript 5.8 e Vite 6.
 
 ## Avvio in Windows
 
@@ -40,4 +40,14 @@ Per avviare il build: `npm run preview`, poi apri l'indirizzo stampato nel termi
 - `src/style.css`, `index.html` — interfaccia.
 - `lore/` — premessa narrativa e elenco degli amici.
 
-La versione 0.1 è single player, non dispone di multiplayer, inventario completo, nebbia di guerra, animazioni Spine o pathfinding tra alberi; gli elementi scenografici sono decorativi. Le statistiche e le abilità sono provvisorie.
+La versione 0.2 è single player, non dispone di multiplayer, inventario completo, nebbia di guerra, animazioni Spine o pathfinding tra alberi; gli elementi scenografici esterni al ponte sono decorativi. Le statistiche e le abilità sono provvisorie.
+
+## Novità 0.2 — Il Ponte di Althea
+
+- Fondale originale fantasy 2.5D illustrato, con sprite trasparenti indipendenti di Inti, Sentinella, minion e torri.
+- Camera ravvicinata: rotella del mouse per lo zoom, Y per bloccare/sbloccare, frecce in modalità libera, Spazio per ricentrare su Inti. Clic sulla minimappa per esplorare.
+- La corsia ora limita il movimento al ponte; gli ostacoli decorativi esterni non sono percorribili.
+- HUD con ritratti, icone illustrate e minimappa del fondale; effetti magici e feedback di movimento più visibili.
+- Gli sprite hanno movimento procedurale leggero e orientamento orizzontale, non ancora animazioni scheletriche o frame multipli.
+
+Il codice sorgente su Git non include `dist/`: dopo il clone eseguire `npm ci` e `npm run build` prima di utilizzare `GIOCA.bat`. Lo ZIP di distribuzione include il build pronto.
