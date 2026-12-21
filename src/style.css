@@ -34,3 +34,15 @@
 #notice{border-color:#ad905b;color:#f3e5b7;background:#102333e8}
 .modal{background:linear-gradient(140deg,#24404a,#12212d);border-color:#b89a60}.modal h1{color:#f5d99e}.modal button{border-color:#c8a668}
 @media(max-width:850px){.portrait{width:52px;height:70px}.brand strong{font-size:17px}.skill{height:46px}.top-actions button{font-size:10px;padding:6px}.topbar{height:60px}}
+
+/* 0.2.1 — Dusk: stronger framing and readable combat controls. */
+.portrait{background:#102c33;border-color:#c8a772}
+.profile-info small{color:#8ed8ca}
+.skill{background-color:#102c38;border-color:#ad9b6b;box-shadow:inset 0 0 0 1px #132a36,0 2px 6px #0009}
+#skill0{background-image:url('/art/dusk-q.webp')}#skill1{background-image:url('/art/dusk-w.webp')}#skill2{background-image:url('/art/dusk-e.webp')}#skill3{background-image:url('/art/dusk-r.webp')}
+.skill strong{visibility:hidden}
+.skill .cd{background:#071720c9;color:#fff4d5}
+.health i{background:linear-gradient(180deg,#7fce9f,#2c8a5e 65%,#256145)}
+.mana i{background:linear-gradient(180deg,#8cd8f0,#437da9 65%,#27547f)}
+.bar{box-shadow:inset 0 1px 3px #0009}
+.hud{background:linear-gradient(160deg,#142f35,#0b1722 69%)}

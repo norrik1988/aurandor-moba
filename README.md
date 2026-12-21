@@ -1,4 +1,4 @@
-# Aurandor MOBA — Prototipo 0.2
+# Aurandor MOBA — Prototipo 0.2.1
 
 Progetto originale e autonomo, separato da Eclipse Coven. Arena fantasy a una corsia con visuale pseudo-isometrica, grafica originale illustrata e HUD tattico. Phaser 3.90, TypeScript 5.8 e Vite 6.
 
@@ -23,8 +23,8 @@ Per avviare il build: `npm run preview`, poi apri l'indirizzo stampato nel termi
 
 ## Come giocare
 
-- Clic destro sul terreno: movimento. Clic destro su un nemico (vicino ai suoi piedi): seguilo e attaccalo automaticamente.
-- Q: proiettile; W: danno ad area; E: scatto con scudo; R: danni ad area e stordimento.
+- Clic destro sul terreno: movimento. Clic destro su un nemico (sul corpo): seguilo e attaccalo automaticamente.
+- Q: proiettile perforante; W: marchio (+25% danni di Dusk); E: scatto e reset dell’attacco; R: raffica direzionale di sette proiettili.
 - Le abilità vengono lanciate nella direzione del cursore; i costi in mana e cooldown sono visibili.
 - S: stop. Esc o Comandi: pausa e guida.
 - Minion automatici ogni 10 secondi. Un campione rivale IA.
@@ -36,11 +36,11 @@ Per avviare il build: `npm run preview`, poi apri l'indirizzo stampato nel termi
 ## Struttura
 
 - `src/main.ts` — scena Phaser, terreno, combattimento, IA, HUD e minimappa.
-- `src/characters.ts` — dati del primo campione, estendibili.
+- `src/characters.ts` — dati di Dusk, campione ADC del prototipo, estendibili.
 - `src/style.css`, `index.html` — interfaccia.
 - `lore/` — premessa narrativa e elenco degli amici.
 
-La versione 0.2 è single player, non dispone di multiplayer, inventario completo, nebbia di guerra, animazioni Spine o pathfinding tra alberi; gli elementi scenografici esterni al ponte sono decorativi. Le statistiche e le abilità sono provvisorie.
+La versione 0.2.1 è single player, non dispone di multiplayer, inventario completo, nebbia di guerra, animazioni Spine o pathfinding tra alberi; gli elementi scenografici esterni al ponte sono decorativi. Le statistiche e le abilità sono provvisorie.
 
 ## Novità 0.2 — Il Ponte di Althea
 
@@ -51,3 +51,14 @@ La versione 0.2 è single player, non dispone di multiplayer, inventario complet
 - Gli sprite hanno movimento procedurale leggero e orientamento orizzontale, non ancora animazioni scheletriche o frame multipli.
 
 Il codice sorgente su Git non include `dist/`: dopo il clone eseguire `npm ci` e `npm run build` prima di utilizzare `GIOCA.bat`. Lo ZIP di distribuzione include il build pronto.
+
+## Novità 0.2.1 — Dusk, il tiratore del crepuscolo
+
+- Dusk sostituisce Inti come campione giocabile: attacchi a distanza con bonus alternato delle due pistole runiche, quattro abilità dedicate e statistiche da ADC.
+- Nuovo sprite trasparente, ritratto e icone originali Q/W/E/R.
+- Punto di appoggio calibrato per ciascun tipo di unità: spariscono oscillazione verticale e inclinazione dello sprite; ombre di contatto multistrato, particelle di polvere e selezione più sottile.
+- Barre salute segmentate, scie dei proiettili, bagliori cristalli e particelle ambientali leggere. Il fondale originale del ponte resta quello della 0.2.
+- Q attraversa più bersagli, W marchia una singola unità nella zona, E ripristina l'attacco base e R spara una raffica in un piccolo ventaglio. Bilanciamento provvisorio.
+- Roster e illustrazioni di preproduzione del branch personaggi mantenuti nel progetto.
+
+Lo sprite di Dusk è un'immagine statica con movimento procedurale, non una sequenza animata o un modello 3D. La mappa e il sistema di gioco restano quelli del prototipo single player.

@@ -1,10 +1,10 @@
-export const INTI = {
- name: 'Inti', race: 'Mezz’elfo', role: 'Mago nero sciamano',
- hp: 780, mana: 420, attack: 42, speed: 218,
+export const DUSK = {
+ name: 'Dusk', race: 'Umano', role: 'ADC · Pistolero alchemico',
+ hp: 690, mana: 385, attack: 54, speed: 225, range: 235,
  skills: [
-  { key: 'Q', name: 'Lancia astrale', icon: '✦', mana: 35, cooldown: 2.8, color: '#7655b6', desc: 'Proiettile verso il cursore. 112 danni al primo nemico.' },
-  { key: 'W', name: 'Sigillo delle ombre', icon: '◈', mana: 60, cooldown: 7, color: '#67458f', desc: 'Area esplosiva entro 320 unità. 145 danni.' },
-  { key: 'E', name: 'Passo velato', icon: '☾', mana: 45, cooldown: 6, color: '#347d96', desc: 'Scatto verso il cursore e scudo per 2,5 s.' },
-  { key: 'R', name: 'Eclissi ancestrale', icon: '☉', mana: 95, cooldown: 18, color: '#9b527f', desc: 'Area di 145 unità attorno al cursore: 290 danni. Entro 420 unità.' }
+  { key: 'Q', name: 'Proiettile runico', icon: '➶', mana: 30, cooldown: 3, color: '#378e88', desc: 'Colpo perforante lungo 445 unità: 96 danni a ogni bersaglio attraversato.' },
+  { key: 'W', name: 'Marchio del crepuscolo', icon: '⊙', mana: 45, cooldown: 7, color: '#96783b', desc: 'Marchia il nemico più vicino al cursore entro la zona. Dusk gli infligge il 25% di danni in più per 4 secondi.' },
+  { key: 'E', name: 'Passo fugace', icon: '»', mana: 35, cooldown: 5.5, color: '#347d96', desc: 'Scatto di 160 unità verso il cursore. Azzera la ricarica dell’attacco base.' },
+  { key: 'R', name: 'Ultima luce', icon: '✷', mana: 85, cooldown: 16, color: '#a68646', desc: 'Sette proiettili in un ventaglio verso il cursore, 55 danni ciascuno al primo bersaglio.' }
  ]
 } as const;
