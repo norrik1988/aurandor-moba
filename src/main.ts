@@ -1,12 +1,12 @@
 import Phaser from 'phaser';
-import { DUSK } from './characters';
+import { DUSK, INTI } from './characters';
 import './style.css';
 
 type Side = 'blue'|'red';
 type Kind = 'hero'|'minion'|'tower'|'core';
 type Point = { x:number; y:number };
 type Unit = Point & { id:number; side:Side; kind:Kind; hp:number; max:number; atk:number; range:number; speed:number; next:number; deadAt:number; stun:number; markedUntil?:number; dest?:Point };
-type Bolt = Point & { vx:number; vy:number; life:number; dmg:number; side:Side; color:number; source:Unit; target?:Unit; radius:number; pierce?:boolean; hit?:Set<number>; lift?:number };
+type Bolt = Point & { vx:number; vy:number; life:number; dmg:number; side:Side; color:number; source:Unit; target?:Unit; radius:number; pierce?:boolean; hit?:Set<number>; lift?:number; spell?:number };
 type Fx = Point & { life:number; max:number; radius:number; color:number };
 const W=1440,H=750;
 const A={x:169,y:584}, B={x:1279,y:148};
@@ -17,7 +17,7 @@ const distance=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const col=(s:Side)=>s==='blue'?0x71d9c3:0xf28b7e;
 const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T;
-const assetKeys=['althea-bridge','dusk','rival','blue-minion','red-minion','blue-tower','red-tower'] as const;
+const assetKeys=['althea-bridge','dusk','inti-v2','blue-minion','red-minion','blue-tower','red-tower'] as const;
 class Arena extends Phaser.Scene {
  private sprites=new Map<number,Phaser.GameObjects.Image>();
  private cameraLocked=true;
@@ -41,6 +41,13 @@ class Arena extends Phaser.Scene {
  private id=0; private now=0; private spawnAt=8;
  private mana=DUSK.mana as number; private level=1; private xp=0; private gold=350; private items=0;
  private score={blue:0,red:0}; private cd=[0,0,0,0]; private shotParity=0; private salvo:{a:number; next:number; remaining:number}|undefined;
+ private intiMana=INTI.mana as number;
+ private intiCd=[0,0,0,8];
+ private intiShield=0; private intiShieldUntil=0;
+ private intiRetreat=false;
+ private intiCast?:{i:0|1|3; target:Point; start:number; end:number};
+ private intiCasts=[0,0,0,0];
+ private intiHits=[0,0,0,0];
  private paused=false; private ended=false; private messageUntil=0;
  private clicked?:Point; private clickTime=0;
  constructor(){super('arena')}
@@ -86,7 +93,7 @@ class Arena extends Phaser.Scene {
   el('help').onclick=()=>this.showHelp();
   this.renderHud();this.notify('Clic destro per muoverti · Rotella: zoom · Y: telecamera libera');
   // Useful self-contained smoke-test hook; no network or external state.
-  Object.assign(window,{aurandor:{snapshot:()=>({time:this.now,champion:DUSK.name,player:{hp:this.player.hp,mana:this.mana,x:this.player.x,y:this.player.y},units:this.units.filter(u=>u.hp>0).map(u=>({id:u.id,side:u.side,kind:u.kind,hp:u.hp,x:u.x,y:u.y,marked:(u.markedUntil??0)>this.now})),cooldowns:this.cd.slice(),score:{...this.score},camera:{zoom:this.zoom,locked:this.cameraLocked,scrollX:camera.scrollX,scrollY:camera.scrollY}})}});
+  Object.assign(window,{aurandor:{snapshot:()=>({time:this.now,champion:DUSK.name,opponent:{name:INTI.name,hp:this.rival.hp,mana:this.intiMana,x:this.rival.x,y:this.rival.y,cooldowns:this.intiCd.map(t=>Math.max(0,t-this.now)),casts:[...this.intiCasts],hits:[...this.intiHits],shield:this.intiShield,retreat:this.intiRetreat,casting:this.intiCast?.i??null},player:{hp:this.player.hp,mana:this.mana,x:this.player.x,y:this.player.y},units:this.units.filter(u=>u.hp>0).map(u=>({id:u.id,side:u.side,kind:u.kind,hp:u.hp,x:u.x,y:u.y,marked:(u.markedUntil??0)>this.now})),cooldowns:this.cd.slice(),score:{...this.score},camera:{zoom:this.zoom,locked:this.cameraLocked,scrollX:camera.scrollX,scrollY:camera.scrollY}})}});
  }
  private setCameraLock(locked:boolean){this.cameraLocked=locked;el('camera-lock').textContent=locked?'◎ Segui Dusk':'⊕ Telecamera libera';}
  private bound(p:Point){
@@ -96,7 +103,7 @@ class Arena extends Phaser.Scene {
   return at(t,off);
  }
  private spawnUnit(side:Side,kind:Kind,p:Point):Unit {
-  const values=kind==='hero'?(side==='blue'?[DUSK.hp,DUSK.attack,DUSK.range,DUSK.speed]:[690,45,158,174]):kind==='minion'?[175,17,50,82]:kind==='tower'?[950,70,185,0]:[1600,48,150,0];
+  const values=kind==='hero'?(side==='blue'?[DUSK.hp,DUSK.attack,DUSK.range,DUSK.speed]:[INTI.hp,INTI.attack,INTI.range,INTI.speed]):kind==='minion'?[175,17,50,82]:kind==='tower'?[950,70,185,0]:[1600,48,150,0];
   const u={...p,id:this.id++,side,kind,hp:values[0],max:values[0],atk:values[1],range:values[2],speed:values[3],next:0,deadAt:0,stun:0};
   this.units.push(u);return u;
  }
@@ -117,8 +124,8 @@ class Arena extends Phaser.Scene {
   if(u.next>this.now||u.hp<=0)return;
   u.next=this.now+(u.kind==='tower'?1.1:u.kind==='minion'?1.05:u.kind==='core'?1.2:.67);
   const a=Math.atan2(v.y-u.y,v.x-u.x);
-  const dusk=u===this.player,alt=dusk&&(this.shotParity++%2===1),color=dusk?(alt?0xf9cb79:0x79f5e1):col(u.side);
-  this.bolts.push({x:u.x,y:u.y,vx:Math.cos(a)*570,vy:Math.sin(a)*570,life:1.9,dmg:u.atk+(alt?8:0),side:u.side,color,source:u,target:v,radius:dusk?4:5,lift:dusk?28:u.kind==='tower'||u.kind==='core'?54:16});
+  const dusk=u===this.player,alt=dusk&&(this.shotParity++%2===1),color=dusk?(alt?0xf9cb79:0x79f5e1):u===this.rival?0xc2a2ff:col(u.side);
+  this.bolts.push({x:u.x,y:u.y,vx:Math.cos(a)*570,vy:Math.sin(a)*570,life:1.9,dmg:u.atk+(alt?8:0),side:u.side,color,source:u,target:v,radius:dusk?4:5,lift:dusk||u===this.rival?28:u.kind==='tower'||u.kind==='core'?54:16});
   if(dusk)this.fx.push({x:u.x+Math.cos(a)*19,y:u.y-28+Math.sin(a)*9,max:.12,life:.12,radius:11,color});
  }
  private hurt(v:Unit,dmg:number,source:Unit){
@@ -127,12 +134,16 @@ class Arena extends Phaser.Scene {
    if(source===this.player)this.notify('Il cuore è protetto: distruggi entrambe le torri.');return;
   }
   if(source===this.player&&(v.markedUntil??0)>this.now)dmg*=1.25;
+  if(v===this.rival&&this.intiShieldUntil>this.now&&this.intiShield>0){
+   const absorbed=Math.min(dmg,this.intiShield);this.intiShield-=absorbed;dmg-=absorbed;
+   if(dmg<=0){this.fx.push({x:v.x,y:v.y-28,max:.3,life:.3,radius:29,color:0xbba0ff});return;}
+  }
   v.hp=Math.max(0,v.hp-dmg);
   this.fx.push({x:v.x,y:v.y-8,max:.24,life:.24,radius:20,color:col(source.side)});
   if(source===this.player||v===this.player){const t=this.add.text(v.x,v.y-54,String(Math.round(dmg)),{fontSize:'16px',fontStyle:'bold',color:source===this.player?'#f7d8aa':'#ffb19c',stroke:'#182121',strokeThickness:3}).setOrigin(.5).setDepth(1300);this.floating.push({t,life:.7})}
   if(v.hp>0)return;
   v.deadAt=this.now;v.dest=undefined;
-  if(v.kind==='hero'){this.score[source.side]++;if(v===this.player){this.target=undefined;this.salvo=undefined;this.notify('Dusk è caduto. Rinascita tra 5 secondi.');}else this.notify('Campione nemico sconfitto!')}
+  if(v.kind==='hero'){this.score[source.side]++;if(v===this.player){this.target=undefined;this.salvo=undefined;this.notify('Dusk è caduto. Rinascita tra 5 secondi.');}else {this.intiCast=undefined;this.intiShield=0;this.notify('Inti è stato sconfitto!')}}
   if(source.side==='blue'&&distance(this.player,v)<390){this.xp+=v.kind==='hero'?100:v.kind==='tower'?85:25;this.gold+=source===this.player?(v.kind==='hero'?160:v.kind==='tower'?130:32):10;
    while(this.xp>=100){this.xp-=100;this.level++;this.player.max+=65;this.player.hp=Math.min(this.player.max,this.player.hp+65);this.player.atk+=5;this.notify('Dusk è salito al livello '+this.level+'!')}
   }
@@ -148,6 +159,7 @@ class Arena extends Phaser.Scene {
  }
  private cast(i:number){
   const p=this.player,s=DUSK.skills[i];if(this.paused||this.ended||p.hp<=0||!s)return;
+  if(p.stun>this.now){this.notify('Stordito dall’Eclissi!');return;}
   if(this.cd[i]>this.now){this.notify('Abilità in ricarica.');return}
   if(this.mana<s.mana){this.notify('Mana insufficiente.');return}
   this.mana-=s.mana;this.cd[i]=this.now+s.cooldown;
@@ -171,11 +183,73 @@ class Arena extends Phaser.Scene {
   this.fx.push({x:p.x+Math.cos(a)*20,y:p.y-28+Math.sin(a)*8,life:.16,max:.16,radius:13,color});
 
  }
+ // Inti's spells use finite mana and individual cooldowns. Delayed areas
+ // are fixed at cast start and visibly telegraphed, so Dusk can evade.
+ private canInti(i:number){return this.intiCd[i]<=this.now&&this.intiMana>=INTI.skills[i].mana;}
+ private spendInti(i:number){
+  this.intiMana-=INTI.skills[i].mana;this.intiCd[i]=this.now+INTI.skills[i].cooldown;this.intiCasts[i]++;
+ }
+ private startInti(i:0|1|3,target:Unit){
+  this.spendInti(i);
+  const skill=INTI.skills[i];
+  this.intiCast={i,target:{x:target.x,y:target.y},start:this.now,end:this.now+skill.windup};
+  if(i===3)this.notify('Inti prepara Eclissi ancestrale — esci dalla zona!');
+ }
+ private resolveInti(){
+  const cast=this.intiCast;if(!cast||this.now<cast.end)return;
+  this.intiCast=undefined;
+  const u=this.rival;if(u.hp<=0)return;
+  if(cast.i===0){
+   const skill=INTI.skills[0],a=Math.atan2(cast.target.y-u.y,cast.target.x-u.x),speed=460;
+   this.bolts.push({x:u.x,y:u.y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed,life:.88,dmg:skill.damage,side:'red',color:0xc2a0ff,source:u,radius:12,lift:27,spell:0});
+   this.fx.push({x:u.x+Math.cos(a)*12,y:u.y-34,life:.28,max:.28,radius:19,color:0xcaa7ff});
+   return;
+  }
+  const skill=INTI.skills[cast.i],q=cast.target,r=skill.radius;
+  this.fx.push({...q,life:.75,max:.75,radius:r,color:cast.i===3?0xf4a0de:0xb58af8});
+  for(const v of this.units){
+   if(v.side!=='blue'||v.hp<=0||v.kind==='tower'||v.kind==='core')continue;
+   if(Math.hypot(v.x-q.x,(v.y-q.y)/.65)>r)continue;
+   this.hurt(v,skill.damage,u);this.intiHits[cast.i]++;
+   if(cast.i===3&&v.hp>0)v.stun=this.now+INTI.skills[3].stun;
+  }
+ }
+ private intiAI(u:Unit,dt:number){
+  const p=this.player,d=distance(u,p),nearPlayer=p.hp>0;
+  this.intiMana=Math.min(INTI.mana,this.intiMana+10*dt);
+  if(this.intiShieldUntil<=this.now)this.intiShield=0;
+  if(u.hp<u.max*.3)this.intiRetreat=true;
+  if(this.intiRetreat&&u.hp>=u.max*.82)this.intiRetreat=false;
+  if(this.intiRetreat&&distance(u,B)<140){u.hp=Math.min(u.max,u.hp+85*dt);this.intiMana=Math.min(INTI.mana,this.intiMana+55*dt);}
+  if(this.intiCast){this.resolveInti();return;}
+  if(nearPlayer&&(d<135||this.intiRetreat&&d<245||((u.markedUntil??0)>this.now&&d<220))&&this.canInti(2)){
+   this.spendInti(2);this.intiShield=INTI.skills[2].shield;this.intiShieldUntil=this.now+INTI.skills[2].duration;
+   const dest=this.intiRetreat?B:p;
+   const a=this.intiRetreat?Math.atan2(dest.y-u.y,dest.x-u.x):Math.atan2(u.y-p.y,u.x-p.x);
+   const old={x:u.x,y:u.y};Object.assign(u,this.bound({x:u.x+Math.cos(a)*115,y:u.y+Math.sin(a)*115}));
+   for(let j=0;j<=5;j++){const f=j/5;this.fx.push({x:Phaser.Math.Linear(old.x,u.x,f),y:Phaser.Math.Linear(old.y,u.y,f),life:.4,max:.4,radius:19,color:0xa47add});}
+   return;
+  }
+  if(this.intiRetreat){this.move(u,B,dt,45);return;}
+  const minion=this.nearest(u,INTI.skills[0].range,v=>v.kind==='minion');
+  const target=nearPlayer&&d<INTI.skills[0].range?p:minion;
+  if(nearPlayer&&d<INTI.skills[3].range&&this.canInti(3)&&(p.hp<p.max*.8||this.now>17)){this.startInti(3,p);return;}
+  if(nearPlayer&&d<INTI.skills[1].range&&this.canInti(1)){this.startInti(1,p);return;}
+  if(target&&this.canInti(0)){this.startInti(0,target);return;}
+  if(nearPlayer&&d<165){
+   // Keep a little distance from the marksman; do not fight inside allied towers.
+   const a=Math.atan2(u.y-p.y,u.x-p.x);
+   this.move(u,{x:u.x+Math.cos(a)*100,y:u.y+Math.sin(a)*100},dt,8);
+   if(d<u.range)this.shoot(u,p);
+  }else if(target){
+   this.move(u,target,dt,u.range-12);if(distance(u,target)<=u.range)this.shoot(u,target);
+  }else this.move(u,at(.59,-34),dt,5);
+ }
  private notify(text:string){el('notice').textContent=text;el('notice').classList.add('show');this.messageUntil=this.now+3.1;}
  private showHelp(){
   if(this.ended)return;if(this.paused){this.paused=false;el('overlay').hidden=true;return}
   this.paused=true;el('modal-title').textContent='Comandi di battaglia';
-  el('modal-body').textContent='Tasto destro sul terreno: movimento. Sul nemico: attacco automatico.\nQ: proiettile perforante • W: marchio amplifica danni • E: scatto e ricarica • R: raffica.\nLe abilità seguono il cursore. S: fermati. Rotella: zoom. Y: telecamera libera, frecce per spostarla; Spazio: segui Dusk.\nElimina le due torri e il cuore nemico; combatti con i minion.\nCompra amuleti vicino al tuo cuore. Esc: pausa / riprendi.';
+  el('modal-body').textContent='Tasto destro sul terreno: movimento. Sul nemico: attacco automatico.\nQ: proiettile perforante • W: marchio amplifica danni • E: scatto e ricarica • R: raffica.\nLe abilità seguono il cursore. S: fermati. Rotella: zoom. Y: telecamera libera, frecce per spostarla; Spazio: segui Dusk.\nInti lancia incantesimi: esci dalle zone viola prima che esplodano. Elimina le due torri e il cuore nemico; combatti con i minion.\nCompra amuleti vicino al tuo cuore. Esc: pausa / riprendi.';
   el('modal-action').textContent='Riprendi';el('modal-action').onclick=()=>this.showHelp();el('overlay').hidden=false;
  }
  private finish(win:boolean){this.ended=true;el('modal-title').textContent=win?'Vittoria — Il cuore resiste':'Sconfitta — Il santuario è caduto';el('modal-body').textContent=win?'L’esercito di Dusk ha spezzato le difese dell’Eclissi.':'Riprova avanzando insieme ai minion e proteggendo le tue torri.';el('modal-action').textContent='Nuova partita';el('modal-action').onclick=()=>location.reload();el('overlay').hidden=false;}
@@ -187,7 +261,7 @@ class Arena extends Phaser.Scene {
   const p=this.player;
   for(const u of this.units){
    if(u.hp<=0){
-    if(u.kind==='hero'&&this.now-u.deadAt>=5){Object.assign(u,at(u.side==='blue'?.07:.93));u.hp=u.max;u.next=0;u.stun=0;if(u===p)this.mana=DUSK.mana}
+    if(u.kind==='hero'&&this.now-u.deadAt>=5){Object.assign(u,at(u.side==='blue'?.07:.93));u.hp=u.max;u.next=0;u.stun=0;if(u===p)this.mana=DUSK.mana;else{this.intiMana=INTI.mana;this.intiRetreat=false;this.intiShield=0;this.intiCast=undefined;}}
     continue;
    }
    if(u.stun>this.now)continue;
@@ -199,12 +273,7 @@ class Arena extends Phaser.Scene {
     continue;
    }
    if(u.kind==='tower'||u.kind==='core'){const v=this.nearest(u,u.range,v=>v.kind==='minion')??this.nearest(u,u.range);if(v)this.shoot(u,v);continue;}
-   if(u===this.rival){
-    const threat=this.nearest(u,205,v=>v.kind==='minion')??this.nearest(u,205);
-    if(u.hp<u.max*.3){this.move(u,B,dt,45);if(distance(u,B)<140)u.hp=Math.min(u.max,u.hp+85*dt);if(threat&&distance(u,threat)<u.range)this.shoot(u,threat);}
-    else if(threat){this.move(u,threat,dt,u.range-12);if(distance(u,threat)<u.range)this.shoot(u,threat);}
-    else this.move(u,at(.59,-34),dt,5);continue;
-   }
+   if(u===this.rival){this.intiAI(u,dt);continue;}
    const v=this.nearest(u,112);
    if(v){this.move(u,v,dt,u.range-5);if(distance(u,v)<=u.range)this.shoot(u,v)}
    else {const dest=u.side==='blue'?B:A;this.move(u,dest,dt,35);}
@@ -213,7 +282,7 @@ class Arena extends Phaser.Scene {
    if(b.target){if(b.target.hp<=0){b.life=0;continue}const a=Math.atan2(b.target.y-b.y,b.target.x-b.x);b.vx=Math.cos(a)*570;b.vy=Math.sin(a)*570;}
    b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;
    const hits=b.target?(distance(b,b.target)<20?[b.target]:[]):this.units.filter(v=>v.side!==b.side&&v.hp>0&&!b.hit?.has(v.id)&&distance(b,v)<b.radius+(v.kind==='tower'||v.kind==='core'?24:14));
-   for(const v of hits){this.hurt(v,b.dmg,b.source);b.hit?.add(v.id);if(!b.pierce){b.life=0;break;}}
+   for(const v of hits){this.hurt(v,b.dmg,b.source);if(b.spell!==undefined)this.intiHits[b.spell]++;b.hit?.add(v.id);if(!b.pierce){b.life=0;break;}}
   }
   this.dust=this.dust.filter(d=>(d.life-=dt)>0);
   this.bolts=this.bolts.filter(b=>b.life>0);this.fx=this.fx.filter(f=>(f.life-=dt)>0);
@@ -237,14 +306,15 @@ class Arena extends Phaser.Scene {
   const living=this.units.filter(u=>u.hp>0).sort((a,b)=>a.y-b.y);
   for(const u of living){
    const {x,y}=u,c=col(u.side),isHero=u.kind==='hero',structure=u.kind==='tower'||u.kind==='core';
-   const h=u.kind==='core'?145:u.kind==='tower'?119:isHero?92:58;
-   const key=structure?u.side+'-tower':isHero?(u.side==='blue'?'dusk':'rival'):u.side+'-minion';
+   const h=u.kind==='core'?145:u.kind==='tower'?119:isHero?(u.side==='red'?106:92):58;
+   const key=structure?u.side+'-tower':isHero?(u.side==='blue'?'dusk':'inti-v2'):u.side+'-minion';
    // Anchor on the visible footprint, not the transparent texture rectangle.
-   const origin=structure?{x:.5,y:.83}:isHero?(u.side==='blue'?{x:.47,y:.94}:{x:.55,y:.91}):u.side==='blue'?{x:.48,y:.82}:{x:.51,y:.79};
+   const origin=structure?{x:.5,y:.83}:isHero?(u.side==='blue'?{x:.47,y:.94}:{x:.48,y:.94}):u.side==='blue'?{x:.48,y:.82}:{x:.51,y:.79};
    let sprite=this.sprites.get(u.id);
-   if(!sprite){sprite=this.add.image(x,y,key).setOrigin(origin.x,origin.y);this.sprites.set(u.id,sprite);}
+   if(!sprite){sprite=this.add.image(x,y,key).setOrigin(origin.x,origin.y);this.sprites.set(u.id,sprite);if(u===this.rival)sprite.setFlipX(true);}
    const moved=distance(sprite,{x,y})>.5,dx=x-sprite.x;
-   if(!structure&&Math.abs(dx)>.12)sprite.setFlipX(u.side==='blue'?dx<0:dx>0);
+   if(!structure&&Math.abs(dx)>.12)sprite.setFlipX(isHero?dx<0:u.side==='blue'?dx<0:dx>0);
+   if(u===this.rival&&this.intiCast)sprite.setFlipX(this.intiCast.target.x<u.x);
    sprite.setOrigin(sprite.flipX?1-origin.x:origin.x,origin.y);
    const scale=h/sprite.height;
    // Animate with a tiny horizontal squash, never vertical displacement or rotation.
@@ -266,6 +336,13 @@ class Arena extends Phaser.Scene {
     this.marker.lineStyle(2,0xa8f4dc,.78).strokeEllipse(x,y,50,24);
     this.marker.lineStyle(1,0x1b4e46,.75).strokeEllipse(x,y,54,27);
    }
+   if(u===this.rival){
+    this.marker.lineStyle(2,0xd398ff,.85).strokeEllipse(x,y,48,23);
+    if(this.intiShield>0&&this.intiShieldUntil>this.now){
+     this.effects.fillStyle(0xab72f5,.12).fillEllipse(x,y-38,53,76);
+     this.effects.lineStyle(2,0xcba5fd,.8).strokeEllipse(x,y-38,53,76);
+    }
+   }
    if((u.markedUntil??0)>this.now){this.marker.lineStyle(2,0xffd17e,.95).strokeEllipse(x,y,sw+8,sh+8);this.effects.lineStyle(2,0xffd17e,.9).strokeCircle(x,y-h*origin.y-25,5);}
    if(structure&&u.kind==='core'){this.marker.lineStyle(3,c,.75).strokeEllipse(x,y,126,56);this.marker.lineStyle(1,c,.45).strokeEllipse(x,y,143,65);}
    const bw=u.kind==='core'?90:u.kind==='tower'?74:isHero?69:33, yy=y-h*origin.y-9;
@@ -273,15 +350,33 @@ class Arena extends Phaser.Scene {
    g.fillStyle(c).fillRect(x-bw/2,yy,bw*u.hp/u.max,5);
    g.fillStyle(0xffffff,.17).fillRect(x-bw/2,yy,bw*u.hp/u.max,1);
    if(isHero||structure){g.lineStyle(1,0x15232b,.65);for(let z=1;z<5;z++)g.lineBetween(x-bw/2+bw*z/5,yy,x-bw/2+bw*z/5,yy+5);}
+   if(u===this.rival){g.fillStyle(0x161624,.95).fillRect(x-bw/2,yy+7,bw,4);g.fillStyle(0xa58bee).fillRect(x-bw/2,yy+7,bw*this.intiMana/INTI.mana,3);}
    if(structure){const pulse=.4+Math.sin(this.now*2+u.id)*.1;this.effects.fillStyle(c,pulse*.20).fillEllipse(x,y-h*.68,30,40);this.effects.lineStyle(1,c,pulse).strokeEllipse(x,y-h*.68,22,32);}
    if(isHero||u.kind==='tower'||u.kind==='core'){
     let label=this.labels.get(u.id);
-    if(!label){label=this.add.text(x,yy-4,u===this.player?'DUSK':u===this.rival?'SENTINELLA':u.kind==='core'?'CUORE':'TORRE',{fontFamily:'Segoe UI',fontSize:isHero?'13px':'10px',fontStyle:'bold',color:'#e4e9dc',stroke:'#102020',strokeThickness:3}).setOrigin(.5,1).setDepth(1200);this.labels.set(u.id,label)}
+    if(!label){label=this.add.text(x,yy-4,u===this.player?'DUSK':u===this.rival?'INTI':u.kind==='core'?'CUORE':'TORRE',{fontFamily:'Segoe UI',fontSize:isHero?'13px':'10px',fontStyle:'bold',color:'#e4e9dc',stroke:'#102020',strokeThickness:3}).setOrigin(.5,1).setDepth(1200);this.labels.set(u.id,label)}
     label.setPosition(x,yy-4).setVisible(true);
    }
   }
   for(const [id,sprite] of this.sprites)if(!living.some(u=>u.id===id)){this.steps.delete(id);if(this.units.some(u=>u.id===id)){sprite.setVisible(false)}else{sprite.destroy();this.sprites.delete(id)}}
   for(const [id,label] of this.labels)if(!living.some(u=>u.id===id))label.setVisible(false);
+  if(this.intiCast){
+   const cast=this.intiCast,u=this.rival,progress=clamp((this.now-cast.start)/(cast.end-cast.start),0,1);
+   const q=cast.target;
+   if(cast.i===0){
+    const a=Math.atan2(q.y-u.y,q.x-u.x);
+    this.marker.lineStyle(3,0xba86fb,.35+progress*.45).lineBetween(u.x,u.y,u.x+Math.cos(a)*365,u.y+Math.sin(a)*365);
+   }else{
+    const r=INTI.skills[cast.i].radius;
+    const c=cast.i===3?0xf6a0da:0xc193ff;
+    this.marker.fillStyle(0x3f204b,.25+progress*.20).fillEllipse(q.x,q.y,r*2,r*1.3);
+    this.marker.lineStyle(3,c,.95).strokeEllipse(q.x,q.y,r*2,r*1.3);
+    this.marker.lineStyle(2,c,.7).strokeEllipse(q.x,q.y,2*r*progress,1.3*r*progress);
+    this.marker.lineStyle(1,c,.45).strokeEllipse(q.x,q.y,r*1.65,r*1.07);
+   }
+   this.effects.fillStyle(0xd4a5ff,.12+progress*.15).fillCircle(u.x,u.y-55,23);
+   this.effects.lineStyle(2,0xe5c2ff,.8).strokeCircle(u.x,u.y-55,11+progress*8);
+  }
   for(const d of this.dust){const q=d.life/d.max;this.marker.fillStyle(0xdac6a0,q*.18).fillEllipse(d.x,d.y,8+(1-q)*12,4+(1-q)*7);}
   for(const b of this.bolts){const lift=b.lift??16, y=b.y-lift;
    this.effects.lineStyle(b.radius*2.0,b.color,.12).lineBetween(b.x,y,b.x-b.vx*.085,y-b.vy*.085);
@@ -297,6 +392,9 @@ class Arena extends Phaser.Scene {
  private renderHud(){
   const p=this.player,sec=Math.floor(this.now);
   el('timer').textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+  el('inti-hp').style.width=(this.rival.hp/this.rival.max*100)+'%';
+  el('inti-mana').style.width=(this.intiMana/INTI.mana*100)+'%';
+  el('inti-state').textContent=this.rival.hp<=0?'Rinascita':this.intiCast?INTI.skills[this.intiCast.i].name:this.intiRetreat?'Ritirata':this.intiShield>0?'Scudo attivo':'Mago nero · IA';
   el('blue-score').textContent=String(this.score.blue);el('red-score').textContent=String(this.score.red);
   el('level').textContent=String(this.level);el('gold').textContent=String(this.gold);el('damage').textContent=String(p.atk);el('xp').style.width=this.xp+'%';
   el('hp-fill').style.width=(p.hp/p.max*100)+'%';el('mp-fill').style.width=(this.mana/DUSK.mana*100)+'%';

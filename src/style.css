@@ -46,3 +46,14 @@
 .mana i{background:linear-gradient(180deg,#8cd8f0,#437da9 65%,#27547f)}
 .bar{box-shadow:inset 0 1px 3px #0009}
 .hud{background:linear-gradient(160deg,#142f35,#0b1722 69%)}
+/* Inti encounter — opponent status and cast feedback */
+.rival-status{position:absolute;right:18px;top:69px;display:flex;align-items:center;gap:8px;pointer-events:none;background:#101b2be8;border:1px solid #9777a2;border-left:2px solid #bd8cea;padding:5px 8px;min-width:151px;box-shadow:0 3px 10px #0006}
+.rival-status img{width:37px;height:39px;object-fit:cover;border:1px solid #a48ab3}
+.rival-status>div{flex:1;min-width:100px}
+.rival-status strong{display:block;color:#f3dcf9;font: bold 15px Georgia,serif}
+.rival-status small{display:block;color:#d0bade;font-size:9px;min-height:12px}
+.rival-status span{display:block;height:4px;margin-top:3px;background:#302738;overflow:hidden}
+.rival-status i{display:block;height:100%;width:100%;transition:width .12s}
+.rival-hp i{background:#e58b91}.rival-mana i{background:#b596e9}
+@media(max-width:850px){.rival-status{top:57px;right:8px;min-width:130px}.rival-status img{width:29px;height:33px}}
+.rival-status img{background:radial-gradient(ellipse at 60% 35%,#52406b,#191829)}

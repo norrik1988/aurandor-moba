@@ -3,8 +3,9 @@
 <body><main id="shell">
 <div id="arena">
   <div id="game"></div>
-  <header class="topbar"><div class="brand"><span class="crest">✦</span><div><strong>AURANDOR</strong><small>BATTAGLIA DI ALTHEA</small></div></div><div class="score"><span class="allied" id="blue-score">0</span><span class="clock"><small>PARTITA LOCALE</small><b id="timer">00:00</b></span><span class="enemy" id="red-score">0</span></div><div class="top-actions"><button id="camera-lock">◎ Segui Dusk</button><button id="help">? &nbsp; Comandi</button></div></header>
+  <header class="topbar"><div class="brand"><span class="crest">✦</span><div><strong>AURANDOR</strong><small>BATTAGLIA DI ALTHEA</small></div></div><div class="score"><span class="allied" id="blue-score">0</span><span class="clock"><small>DUSK VS INTI</small><b id="timer">00:00</b></span><span class="enemy" id="red-score">0</span></div><div class="top-actions"><button id="camera-lock">◎ Segui Dusk</button><button id="help">? &nbsp; Comandi</button></div></header>
   <div class="objective"><span>◆</span> Distruggi il cuore nemico <small>• Ponte di Althea</small></div>
+  <aside class="rival-status" aria-label="Inti, campione avversario"><img src="/art/inti-v2-portrait.webp" alt=""><div><strong>Inti</strong><small id="inti-state">Mago nero · IA</small><span class="rival-hp"><i id="inti-hp"></i></span><span class="rival-mana"><i id="inti-mana"></i></span></div></aside>
   <div id="notice"></div>
   <div id="overlay" hidden><div class="modal"><h1 id="modal-title"></h1><p id="modal-body"></p><button id="modal-action">Torna in battaglia</button></div></div>
 </div>
@@ -13,5 +14,5 @@
  <section class="power"><div class="skills" id="skills"></div><div class="bar health"><i id="hp-fill"></i><b id="hp-text"></b></div><div class="bar mana"><i id="mp-fill"></i><b id="mp-text"></b></div></section>
  <section class="inventory"><div class="section-title">EQUIPAGGIAMENTO <small id="items-count">0/3</small></div><div id="items"></div><button id="shop">Compra amuleto · 150 ✧</button><small>+12 danni · vicino al cuore alleato</small></section>
  <section class="map-box"><div class="section-title">MAPPA TATTICA <small>ALTHEA</small></div><canvas id="minimap" width="216" height="108"></canvas></section>
-</footer><div class="bottomline"><span>DESTRO: movimento / attacco · Q W E R: abilità · Rotella: zoom · Y: sblocca · Spazio: centra</span><span>PROTOTIPO 0.2.1 — SINGLE PLAYER</span></div>
+</footer><div class="bottomline"><span>DESTRO: movimento / attacco · Q W E R: abilità · Rotella: zoom · Y: sblocca · Spazio: centra</span><span>PROTOTIPO 0.2.2 — SINGLE PLAYER</span></div>
 </main><script type="module" src="/src/main.ts"></script></body></html>
